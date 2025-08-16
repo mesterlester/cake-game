@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Infinite Cursed Cake Collector</title>
+<style>
+    body { font-family: Arial, sans-serif; text-align: center; margin-top: 20px; background-color: #fff8f0; }
+    h1 { color: #d2691e; }
+    #cake { font-size: 36px; color: #ff4500; margin-top: 20px; font-weight: bold; transition: transform 0.3s ease; }
+    #cake.flash { animation: flash 0.6s ease-in-out; }
+    @keyframes flash { 0%,100%{ transform: scale(1); color: #ff4500; } 50%{ transform: scale(1.5); color: gold; } }
+    button { font-size: 16px; padding: 8px 16px; margin: 10px; cursor: pointer; background-color: #f4a460; border: none; border-radius: 8px; }
+    button:hover { background-color: #d2691e; color: white; }
+    #inventory { margin-top: 20px; padding: 20px; border: 2px dashed #d2691e; background-color: #fff0e6; max-width: 500px; margin-left:auto;margin-right:auto; border-radius: 10px;}
+    .cake-item { font-size: 18px; margin: 5px 0; }
+    .rarity-common { color: black; }
+    .rarity-rare { color: blue; }
+    .rarity-epic { color: purple; }
+    .rarity-mythic { color: orange; }
+    .rarity-cursed { color: red; font-weight: bold; text-shadow: 1px 1px black; }
+    .rarity-ultra { color: magenta; font-weight: bold; text-shadow: 2px 2px gold; }
+    #stats, #coins { margin-top: 10px; font-size: 18px; }
+    #shop { margin-top: 20px; }
+</style>
+</head>
+<body>
+<h1>🍰 Infinite Cursed Cake Collector 🍰</h1>
+<div id="stats">Collected: 0 | Top Rarity: None</div>
+<div id="coins">Coins: 0</div>
+<div id="cake">Click below to find a cake!</div>
+
+<button onclick="findCake()">Find Cake</button>
+<button onclick="toggleAuto()">Toggle Auto Reroll</button>
+<button onclick="sortInventory()">Sort by Rarity</button>
+
+<div>
+    <label for="speedRange">Auto-Roll Speed: </label>
+    <input type="range" id="speedRange" min="50" max="2000" value="500" step="50">
+    <span id="speedValue">500 ms</span>
+</div>
+
+<div id="shop">
+<h2>Shop</h2>
+<button onclick="buyAutoRoll()">Buy Auto-Roll (50 coins)</button>
+<button onclick="buySpeedUpgrade()">Speed Upgrade (100 coins)</button>
+<button onclick="buyDoubleCoins()">Double Coins (200 coins)</button>
+<button onclick="buyExtraLuck()">Extra Luck (500 coins)</button>
+</div>
+
+<div id="inventory">
+<h2>Your Cake Collection</h2>
+<div id="cake-list">No cakes collected yet.</div>
+</div>
+
+<audio id="collect-sound" src="https://actions.google.com/sounds/v1/cartoon/pop.ogg"></audio>
+
+<script>
+const adjectives = ["Fluffy","Gooey","Crunchy","Golden","Sticky","Icy","Velvety","Toasted","Caramelized","Spicy",
+"Minty","Savory","Glowing","Frozen","Fiery","Glittery","Haunted","Mystic","Invisible","Radioactive",
+"Nuclear","Cryptid","Expired Since 1997","Possessed","Quantum","Haunted by Taxes","Interdimensional",
+"Glitching","Government-Issue","Forbidden","Dark","Forbidden","Blursed","Quantum","Illegal"];
+
+const flavors = ["Chocolate","Vanilla","Strawberry","Blueberry","Lemon","Carrot","Pumpkin","Coffee","Banana","Pineapple",
+"Coconut","Peanut Butter","Raspberry","Matcha","Cookies & Cream","Cherry","Mango","Honey","Marshmallow","Maple",
+"Rat Meat","Liquid Smoke","Pine Cleaner","Gamer Sweat","Asbestos","Cement","Mold Spore","Engine Grease","Lead Paint","Battery Acid"];
+
+const styles = ["Cheesecake","Shortcake","Cupcake","Layer","Sponge","Tart","Roll","Soufflé","Brownie","Pie",
+"Radiator","Dumpster","Shoe","Tax Return","VHS Tape","Toilet","Carpet","Coffin","Brick","Portal"];
+
+const extras = ["with Sprinkles","with Fudge","with Whipped Cream","with Nuts","with Berries","with Gold Dust",
+"with Chili","with Cotton Candy","with Popcorn","with Jelly Beans","with Blood Sacrifice","with Mystery Goo",
+"with Arson","with Legal Trouble","with Screeching Eels","with a Side of Debt","with Screaming Faces","with Haunting Whisper",
+"with Mild Explosions","with The Concept of Regret"];
+
+let collected = [];
+let autoRoll = false;
+let rollInterval;
+let coins = 0;
+let autoUnlocked = false;
+let doubleCoins = false;
+let extraLuck = false;
+
+const speedSlider = document.getElementById("speedRange");
+const speedValue = document.getElementById("speedValue");
+speedSlider.addEventListener("input", () => {
+    speedValue.textContent = speedSlider.value + " ms";
+    if(autoRoll){ clearInterval(rollInterval); rollInterval = setInterval(findCake, speedSlider.value); }
+});
+
+function randomItem(list){ return list[Math.floor(Math.random()*list.length)]; }
+
+function generateCakeName(rarity){
+    let nameParts = [];
+    const isCursed = (rarity==="Cursed" || rarity==="Ultra");
+    const hasAdjective = Math.random() < 0.7;
+    const hasExtra = Math.random() < 0.4;
+
+    if(hasAdjective) nameParts.push(randomItem(adjectives));
+    
+    let flavorPool = flavors.filter(f=> !isCursed || Math.random()<0.7 || extraLuck);
+    nameParts.push(randomItem(flavorPool));
+    
+    let stylePool = styles.filter(s=> !isCursed || Math.random()<0.7 || extraLuck);
+    nameParts.push(randomItem(stylePool));
+
+    let name = nameParts.join(" ") + " Cake";
+
+    if(hasExtra){
+        let extraPool = extras.filter(e=> !isCursed || Math.random()<0.7 || extraLuck);
+        name += " " + randomItem(extraPool);
+    }
+    return name;
+}
+
+// MUCH RARER DROP RATES
+function pickRarity(){
+    let rand = Math.random() * 10000; // precision 1 in 10,000
+    if(extraLuck) rand -= 50; // Luck improves odds slightly
+
+    if(rand < 7000) return {tier:"Common", class:"rarity-common"};
+    else if(rand < 9000) return {tier:"Rare", class:"rarity-rare"};
+    else if(rand < 9800) return {tier:"Epic", class:"rarity-epic"};
+    else if(rand < 9990) return {tier:"Mythic", class:"rarity-mythic"};
+    else if(rand < 9999) return {tier:"Cursed", class:"rarity-cursed"};
+    else return {tier:"Ultra", class:"rarity-ultra"};
+}
+
+function addCoins(rarity){
+    let earned=0;
+    switch(rarity){
+        case "Common": earned=1; break;
+        case "Rare": earned=5; break;
+        case "Epic": earned=20; break;
+        case "Mythic": earned=100; break;
+        case "Cursed": earned=500; break;
+        case "Ultra": earned=1000; break;
+    }
+    if(doubleCoins) earned*=2;
+    coins+=earned;
+    document.getElementById("coins").textContent = `Coins: ${coins}`;
+}
+
+function findCake(){
+    const rarity = pickRarity();
+    const cakeName = generateCakeName(rarity.tier);
+
+    const cakeElement = document.getElementById("cake");
+    cakeElement.textContent = `${cakeName} (${rarity.tier})`;
+    cakeElement.classList.remove("flash");
+    void cakeElement.offsetWidth;
+    cakeElement.classList.add("flash");
+
+    document.getElementById("collect-sound").play();
+
+    if(!collected.find(c=>c.name===cakeName)){
+        collected.push({name:cakeName, rarity:rarity.tier, class:rarity.class});
+        addCoins(rarity.tier);
+        updateInventory();
+    }
+}
+
+function updateInventory(){
+    const cakeListDiv = document.getElementById("cake-list");
+    cakeListDiv.innerHTML="";
+    collected.forEach(c=>{
+        const div=document.createElement("div");
+        div.textContent = `${c.name} — ${c.rarity}`;
+        div.classList.add("cake-item", c.class);
+        cakeListDiv.appendChild(div);
+    });
+    document.getElementById("stats").textContent=`Collected: ${collected.length} | Top Rarity: ${getTopRarity()}`;
+}
+
+function getTopRarity(){
+    const tiers=["Common","Rare","Epic","Mythic","Cursed","Ultra"];
+    let highestIndex=0;
+    collected.forEach(c=>{
+        const idx=tiers.indexOf(c.rarity);
+        if(idx>highestIndex) highestIndex=idx;
+    });
+    return tiers[highestIndex]||"None";
+}
+
+function sortInventory(){
+    collected.sort((a,b)=>{
+        const tiers=["Common","Rare","Epic","Mythic","Cursed","Ultra"];
+        return tiers.indexOf(b.rarity)-tiers.indexOf(a.rarity);
+    });
+    updateInventory();
+}
+
+function toggleAuto(){
+    if(!autoUnlocked){ alert("You must buy Auto-Roll in the shop first!"); return; }
+    autoRoll=!autoRoll;
+    if(autoRoll){ rollInterval=setInterval(findCake, speedSlider.value); }
+    else clearInterval(rollInterval);
+}
+
+// Shop
+function buyAutoRoll(){ if(coins>=50 && !autoUnlocked){ coins-=50; autoUnlocked=true; document.getElementById("coins").textContent=`Coins: ${coins}`; alert("Auto-Roll unlocked!"); } }
+function buySpeedUpgrade(){ if(coins>=100){ coins-=100; let newSpeed=Math.max(50,speedSlider.value-100); speedSlider.value=newSpeed; speedValue.textContent=`${newSpeed} ms`; if(autoRoll){ clearInterval(rollInterval); rollInterval=setInterval(findCake,newSpeed); } document.getElementById("coins").textContent=`Coins: ${coins}`; } }
+function buyDoubleCoins(){ if(coins>=200){ coins-=200; doubleCoins=true; document.getElementById("coins").textContent=`Coins: ${coins}`; alert("Double coins activated!"); } }
+function buyExtraLuck(){ if(coins>=500){ coins-=500; extraLuck=true; document.getElementById("coins").textContent=`Coins: ${coins}`; alert("Extra Luck activated! Higher chance for Rare+ cakes!"); } }
+</script>
+</body>
+</html>
